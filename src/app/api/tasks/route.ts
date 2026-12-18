@@ -42,11 +42,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
-  const recurrence = parseRecurrence(body);
   const timeZone = requestTimeZone(request);
-  const startKey = recurrence.type
-    ? (recurrence.start?.slice(0, 10) || dateKeyInZone(new Date(), timeZone))
-    : null;
+  const todayKey = dateKeyInZone(new Date(), timeZone);
+  const recurrence = parseRecurrence(body, todayKey);
+  if (recurrence.startError) return badRequest(recurrence.startError);
+  const startKey = recurrence.type ? (recurrence.start || todayKey) : null;
   // Stored as local midnight of the chosen day
   const startDate = startKey ? startOfDayInZone(startKey, timeZone) : null;
 

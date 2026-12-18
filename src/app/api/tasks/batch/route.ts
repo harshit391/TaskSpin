@@ -29,6 +29,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const timeZone = requestTimeZone(request);
+  const todayKey = dateKeyInZone(new Date(), timeZone);
+  const recurrence = parseRecurrence(body, todayKey);
+  // Checked before any project is created so a bad date leaves nothing behind
+  if (recurrence.startError) return badRequest(recurrence.startError);
+
   let projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
   if (projectId && !(await ownsProject(userId, projectId))) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
@@ -51,13 +57,11 @@ export async function POST(request: Request) {
     projectId = project.id;
   }
 
-  const recurrence = parseRecurrence(body);
   const recurrenceType = recurrence.type;
   const recurrenceDays = recurrence.days;
   const recurrenceWeekdays = recurrence.weekdays;
-  const timeZone = requestTimeZone(request);
   const recurrenceStartDate = recurrenceType
-    ? startOfDayInZone(recurrence.start?.slice(0, 10) || dateKeyInZone(new Date(), timeZone), timeZone)
+    ? startOfDayInZone(recurrence.start || todayKey, timeZone)
     : null;
 
   let hiddenUntil: Date | null = null;

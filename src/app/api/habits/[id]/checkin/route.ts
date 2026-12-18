@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getAuthUserId } from "@/lib/auth";
 import { readJson, requestTimeZone } from "@/lib/http";
-import { dateKeyInZone } from "@/lib/timezone";
+import { dateKeyInZone, isRealDateKey } from "@/lib/timezone";
 
 const PROGRESSIVE_MILESTONES = [7, 21, 66];
 
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await readJson(request);
   const date = body?.date;
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isRealDateKey(date)) {
     return NextResponse.json({ error: "Valid date (YYYY-MM-DD) required" }, { status: 400 });
   }
 

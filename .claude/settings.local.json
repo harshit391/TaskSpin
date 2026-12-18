@@ -33,7 +33,20 @@
       "Bash(timeout 5)",
       "Bash(curl -s http://localhost:3000 -o /dev/null -w \"%{http_code}\")",
       "Bash(curl -s -H \"Authorization: Bearer local-dev-secret\" http://localhost:3111/api/cron/collect-stats)",
-      "Bash(npx tsx -e ' *)"
+      "Bash(npx tsx -e ' *)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code} - Total: %{time_total}s\\\\n\" http://localhost:3000/analytics)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code} - Total: %{time_total}s\\\\n\" http://localhost:3001/analytics)",
+      "Bash(curl -v http://localhost:3002/analytics)",
+      "Bash(curl *)",
+      "Bash(taskkill //PID 9052 //F)",
+      "Bash(taskkill //PID 30748 //F)",
+      "Bash(npx tsx *)",
+      "Bash(taskkill //F //PID 42772)",
+      "Bash(mkdir -p src/app/api/roadmaps/\\\\[id\\\\]/tasks/reorder)",
+      "Bash(mkdir -p src/app/api/roadmaps/\\\\[id\\\\]/tasks/\\\\[taskId\\\\])",
+      "Bash(python3 -m json.tool)",
+      "Bash(tasklist)",
+      "Bash(./node_modules/.bin/tsc.cmd --noEmit)"
     ]
   }
 }

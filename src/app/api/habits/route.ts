@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUserId } from "@/lib/auth";
 import { readJson, badRequest, requestTimeZone } from "@/lib/http";
-import { dateKeyInZone } from "@/lib/timezone";
+import { dateKeyInZone, isRealDateKey } from "@/lib/timezone";
 
 function getYesterday(dateStr: string): string {
   const d = new Date(dateStr + "T12:00:00");
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const todayParam = searchParams.get("today");
-  const today = todayParam && /^\d{4}-\d{2}-\d{2}$/.test(todayParam) ? todayParam : dateKeyInZone(new Date(), requestTimeZone(request));
+  const today = isRealDateKey(todayParam) ? todayParam : dateKeyInZone(new Date(), requestTimeZone(request));
   const yesterday = getYesterday(today);
 
   const habits = await prisma.habit.findMany({

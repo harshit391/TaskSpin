@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthUserId } from "@/lib/auth";
 import { calculateNextOccurrence } from "@/lib/recurrence";
 import { readJson, pick, badRequest, requestTimeZone } from "@/lib/http";
-import { startOfDayInZone } from "@/lib/timezone";
+import { dateKeyInZone, scheduleDateError, startOfDayInZone, toDateKey } from "@/lib/timezone";
 import { ownsProject } from "@/lib/ownership";
 
 const EDITABLE_FIELDS = [
@@ -45,12 +45,24 @@ export async function PATCH(
   }
 
   const timeZone = requestTimeZone(request);
+  const todayKey = dateKeyInZone(new Date(), timeZone);
 
   if (data.recurrenceStartDate) {
     const raw = data.recurrenceStartDate;
-    if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(raw)) return badRequest("Invalid recurrenceStartDate");
+    if (typeof raw !== "string") return badRequest("Invalid recurrenceStartDate");
+    const key = raw.slice(0, 10);
+    // Re-saving the date the task already has is fine even if it has since passed
+    const unchanged = existing.recurrenceStartDate && toDateKey(existing.recurrenceStartDate, timeZone) === key;
+    const error = unchanged ? null : scheduleDateError(key, todayKey);
+    if (error) return badRequest(error);
     // A picked day means local midnight of that day in the user's timezone
-    data.recurrenceStartDate = startOfDayInZone(raw.slice(0, 10), timeZone);
+    data.recurrenceStartDate = startOfDayInZone(key, timeZone);
+  }
+
+  if (data.plannedDate !== undefined && data.plannedDate !== null) {
+    if (typeof data.plannedDate !== "string") return badRequest("Invalid plannedDate");
+    const error = data.plannedDate === existing.plannedDate ? null : scheduleDateError(data.plannedDate, todayKey);
+    if (error) return badRequest(error);
   }
 
   if (data.recurrenceType === null) {

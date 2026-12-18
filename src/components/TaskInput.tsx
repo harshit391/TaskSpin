@@ -3,6 +3,9 @@
 import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { recurrenceLabel } from "@/lib/recurrence";
+import { getLocalDate } from "@/lib/api";
+import { readScheduleDateInput } from "@/lib/dateInput";
+import { maxDateKey } from "@/lib/timezone";
 import { Project } from "@/types/task";
 
 interface TaskInputProps {
@@ -53,6 +56,7 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
   const [recurrenceType, setRecurrenceType] = useState<string | null>(null);
   const [recurrenceDays, setRecurrenceDays] = useState(7);
   const [recurrenceStartDate, setRecurrenceStartDate] = useState("");
+  const [startDateError, setStartDateError] = useState<string | null>(null);
   const [showRecurrencePicker, setShowRecurrencePicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -75,6 +79,10 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
   const taskLines = hasProjectPrefix ? allLines.slice(1) : allLines;
   const taskCount = taskLines.length;
   const isMultiple = taskCount > 1 || (hasProjectPrefix && taskCount >= 1);
+
+  const today = getLocalDate();
+  // The start date only counts while a recurrence is picked
+  const dateBlocked = !!recurrenceType && !!startDateError;
 
   const recurrence = recurrenceType
     ? { type: recurrenceType, ...(recurrenceType === "custom" ? { days: recurrenceDays } : {}), ...(recurrenceStartDate ? { startDate: recurrenceStartDate } : {}) }
@@ -122,7 +130,7 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (taskCount === 0) return;
+    if (taskCount === 0 || dateBlocked) return;
 
     if (isMultiple || hasProjectPrefix) {
       onAddBatch(taskLines, projectName, recurrence);
@@ -132,6 +140,7 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
     setValue("");
     setRecurrenceType(null);
     setRecurrenceStartDate("");
+    setStartDateError(null);
     setShowRecurrencePicker(false);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -279,7 +288,7 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
         </button>
         <button
           type="submit"
-          disabled={taskCount === 0 || isLoading}
+          disabled={taskCount === 0 || isLoading || dateBlocked}
           className="bg-accent hover:bg-accent-hover text-white text-xs sm:text-sm font-medium uppercase tracking-[0.05em] px-4 sm:px-6 py-2.5 sm:py-3 rounded-[4px] transition-all hover:shadow-[0_0_20px_var(--color-accent-glow)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-w-[44px] min-h-[44px] self-end"
         >
           {isLoading ? (
@@ -346,10 +355,18 @@ export function TaskInput({ onAdd, onAddBatch, isLoading, inputRef, projects = [
                   <input
                     type="date"
                     value={recurrenceStartDate}
-                    onChange={(e) => setRecurrenceStartDate(e.target.value)}
-                    className="text-[11px] bg-bg-primary border border-border rounded-[3px] px-1.5 py-1 text-text-primary focus:outline-none focus:border-accent [color-scheme:dark]"
+                    min={today}
+                    max={maxDateKey(today)}
+                    onChange={(e) => {
+                      const { value, error } = readScheduleDateInput(e.target, today);
+                      setRecurrenceStartDate(value);
+                      setStartDateError(error);
+                    }}
+                    aria-invalid={!!startDateError}
+                    className={`text-[11px] bg-bg-primary border rounded-[3px] ${startDateError ? "border-error" : "border-border"} px-1.5 py-1 text-text-primary focus:outline-none focus:border-accent [color-scheme:dark]`}
                     aria-label="Recurrence start date"
                   />
+                  {startDateError && <span className="text-[11px] text-error" role="alert">{startDateError}</span>}
                 </div>
               )}
             </div>

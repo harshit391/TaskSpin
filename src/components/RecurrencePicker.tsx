@@ -1,6 +1,8 @@
 "use client";
 
-import { browserTimeZone, toDateKey } from "@/lib/timezone";
+import { browserTimeZone, maxDateKey, toDateKey } from "@/lib/timezone";
+import { getLocalDate } from "@/lib/api";
+import { readScheduleDateInput } from "@/lib/dateInput";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Task } from "@/types/task";
@@ -29,7 +31,17 @@ export default function RecurrencePicker({ task, onSave, onRemove }: RecurrenceP
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(
     task.recurrenceWeekdays ? task.recurrenceWeekdays.split(",").map(Number) : []
   );
-  const [startDate, setStartDate] = useState(task.recurrenceStartDate ? toDateKey(task.recurrenceStartDate, browserTimeZone()) : "");
+  const [initialStartDate] = useState(task.recurrenceStartDate ? toDateKey(task.recurrenceStartDate, browserTimeZone()) : "");
+  const [startDate, setStartDate] = useState(initialStartDate);
+  const [startDateError, setStartDateError] = useState<string | null>(null);
+  const today = getLocalDate();
+
+  const handleStartDateChange = (el: HTMLInputElement) => {
+    const { value, error } = readScheduleDateInput(el, today);
+    setStartDate(value);
+    // Keeping the date the task already has is allowed even if it has passed
+    setStartDateError(value && value === initialStartDate ? null : error);
+  };
 
   const toggleWeekday = (day: number) => {
     setSelectedWeekdays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
@@ -37,6 +49,7 @@ export default function RecurrencePicker({ task, onSave, onRemove }: RecurrenceP
 
   const canSave =
     selectedType !== null &&
+    !startDateError &&
     !(selectedType === "custom" && customMode === "weekdays" && selectedWeekdays.length === 0);
 
   const handleSave = () => {
@@ -154,18 +167,25 @@ export default function RecurrencePicker({ task, onSave, onRemove }: RecurrenceP
               <input
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="flex-1 min-w-0 h-9 text-xs bg-bg-primary border border-border rounded-[3px] px-2 text-text-primary focus:outline-none focus:border-accent [color-scheme:dark]"
+                min={initialStartDate && initialStartDate < today ? initialStartDate : today}
+                max={initialStartDate > maxDateKey(today) ? initialStartDate : maxDateKey(today)}
+                onChange={(e) => handleStartDateChange(e.target)}
+                aria-invalid={!!startDateError}
+                aria-label="Recurrence start date"
+                className={`flex-1 min-w-0 h-9 text-xs bg-bg-primary border ${startDateError ? "border-error" : "border-border"} rounded-[3px] px-2 text-text-primary focus:outline-none focus:border-accent [color-scheme:dark]`}
               />
               {startDate && (
                 <button
-                  onClick={() => setStartDate("")}
+                  onClick={() => { setStartDate(""); setStartDateError(null); }}
                   className="text-[10px] text-text-muted hover:text-text-secondary min-h-[36px] px-1"
                 >
                   Clear
                 </button>
               )}
             </div>
+            {startDateError && (
+              <p className="px-3 -mt-1 pb-1 text-[10px] text-error" role="alert">{startDateError}</p>
+            )}
 
             {/* Set */}
             <div className="px-3 pb-3">

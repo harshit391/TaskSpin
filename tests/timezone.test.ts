@@ -3,7 +3,10 @@ import {
   addDaysToKey,
   addMonthsToKey,
   dateKeyInZone,
+  isRealDateKey,
   isValidTimeZone,
+  maxDateKey,
+  scheduleDateError,
   startOfDayInZone,
   toDateKey,
   weekdayOfKey,
@@ -69,5 +72,39 @@ describe("isValidTimeZone", () => {
   it("accepts IANA names and rejects garbage", () => {
     expect(isValidTimeZone("Asia/Kolkata")).toBe(true);
     expect(isValidTimeZone("Not/AZone")).toBe(false);
+  });
+});
+
+describe("isRealDateKey", () => {
+  it("accepts real calendar days", () => {
+    expect(isRealDateKey("2026-12-18")).toBe(true);
+    expect(isRealDateKey("2028-02-29")).toBe(true);
+  });
+
+  it("rejects impossible days and bad shapes", () => {
+    expect(isRealDateKey("2026-02-31")).toBe(false);
+    expect(isRealDateKey("2027-02-29")).toBe(false);
+    expect(isRealDateKey("2026-13-01")).toBe(false);
+    expect(isRealDateKey("2026-00-10")).toBe(false);
+    expect(isRealDateKey("2026-04-31")).toBe(false);
+    expect(isRealDateKey("20226-01-01")).toBe(false);
+    expect(isRealDateKey("2026-1-5")).toBe(false);
+    expect(isRealDateKey(null)).toBe(false);
+  });
+});
+
+describe("scheduleDateError", () => {
+  const today = "2026-12-18";
+
+  it("allows today through Dec 31 of next year", () => {
+    expect(maxDateKey(today)).toBe("2027-12-31");
+    expect(scheduleDateError(today, today)).toBeNull();
+    expect(scheduleDateError("2027-12-31", today)).toBeNull();
+  });
+
+  it("rejects past, too-far and impossible dates", () => {
+    expect(scheduleDateError("2026-12-17", today)).toBe("Date can't be in the past");
+    expect(scheduleDateError("2028-01-01", today)).toBe("Pick a date up to 2027");
+    expect(scheduleDateError("2027-02-31", today)).toBe("Not a real date");
   });
 });

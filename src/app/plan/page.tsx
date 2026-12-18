@@ -5,6 +5,8 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTasks } from "@/hooks/useTasks";
 import { getLocalDate } from "@/lib/api";
+import { readScheduleDateInput } from "@/lib/dateInput";
+import { maxDateKey } from "@/lib/timezone";
 import { SyncingOverlay } from "@/components/SyncingOverlay";
 
 function getTomorrowDate(): string {
@@ -31,6 +33,7 @@ export default function PlanPage() {
   const [selectedDate, setSelectedDate] = useState(today);
   const [search, setSearch] = useState("");
   const [customDate, setCustomDate] = useState("");
+  const [customDateError, setCustomDateError] = useState<string | null>(null);
 
   const plannedTasks = useMemo(() => {
     return tasks.filter((t) => t.plannedDate === selectedDate && !t.completed);
@@ -53,9 +56,11 @@ export default function PlanPage() {
     planForDate(taskId, selectedDate);
   };
 
-  const handleCustomDate = (value: string) => {
+  const handleCustomDate = (el: HTMLInputElement) => {
+    const { value, error } = readScheduleDateInput(el, today);
     setCustomDate(value);
-    if (value && value >= today) {
+    setCustomDateError(error);
+    if (value && !error) {
       setSelectedDate(value);
     }
   };
@@ -85,7 +90,7 @@ export default function PlanPage() {
         {/* Date Selector */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={() => { setSelectedDate(today); setCustomDate(""); }}
+            onClick={() => { setSelectedDate(today); setCustomDate(""); setCustomDateError(null); }}
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               selectedDate === today
                 ? "bg-accent text-white"
@@ -95,7 +100,7 @@ export default function PlanPage() {
             Today
           </button>
           <button
-            onClick={() => { setSelectedDate(tomorrow); setCustomDate(""); }}
+            onClick={() => { setSelectedDate(tomorrow); setCustomDate(""); setCustomDateError(null); }}
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               selectedDate === tomorrow
                 ? "bg-accent text-white"
@@ -108,14 +113,20 @@ export default function PlanPage() {
             type="date"
             value={customDate}
             min={today}
-            onChange={(e) => handleCustomDate(e.target.value)}
+            max={maxDateKey(today)}
+            onChange={(e) => handleCustomDate(e.target)}
+            aria-invalid={!!customDateError}
+            aria-label="Plan date"
             className={`px-3 py-1.5 text-sm rounded-lg bg-bg-card border transition-colors outline-none ${
-              customDate && selectedDate === customDate
+              customDateError
+                ? "border-error text-text-primary"
+                : customDate && selectedDate === customDate
                 ? "border-accent text-text-primary"
                 : "border-border text-text-secondary"
             }`}
           />
-          {selectedDate !== today && selectedDate !== tomorrow && customDate && (
+          {customDateError && <span className="text-xs text-error" role="alert">{customDateError}</span>}
+          {!customDateError && selectedDate !== today && selectedDate !== tomorrow && customDate && (
             <span className="text-xs text-text-muted">{formatDateLabel(selectedDate)}</span>
           )}
         </div>

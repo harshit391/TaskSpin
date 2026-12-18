@@ -73,6 +73,30 @@ export function addMonthsToKey(dateKey: string, months: number): string {
   return keyFromUtc(new Date(Date.UTC(y, m - 1 + months, Math.min(d, daysInTarget))));
 }
 
+/** True for a "YYYY-MM-DD" key naming a real calendar day (rejects 2026-02-31, 2026-13-01). */
+export function isRealDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !DATE_KEY_RE.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  return keyFromUtc(new Date(Date.UTC(y, m - 1, d))) === value;
+}
+
+/** Latest date a user can schedule for: Dec 31 of next year. */
+export function maxDateKey(todayKey: string): string {
+  return `${Number(todayKey.slice(0, 4)) + 1}-12-31`;
+}
+
+/**
+ * Why a picked start/plan date is unusable, or null when it is fine.
+ * Allowed: real days from today through Dec 31 of next year.
+ */
+export function scheduleDateError(value: string, todayKey: string): string | null {
+  if (!isRealDateKey(value)) return "Not a real date";
+  if (value < todayKey) return "Date can't be in the past";
+  const max = maxDateKey(todayKey);
+  if (value > max) return `Pick a date up to ${max.slice(0, 4)}`;
+  return null;
+}
+
 /** 0 = Sunday ... 6 = Saturday */
 export function weekdayOfKey(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);

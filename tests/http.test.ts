@@ -46,14 +46,25 @@ describe("isCronAuthorized", () => {
 });
 
 describe("parseRecurrence", () => {
+  const today = "2026-12-18";
+
   it("accepts valid fields", () => {
-    expect(parseRecurrence({ recurrenceType: "custom", recurrenceDays: 3.7, recurrenceStartDate: "2026-11-01" }))
-      .toEqual({ type: "custom", days: 3, weekdays: null, start: "2026-11-01" });
+    expect(parseRecurrence({ recurrenceType: "custom", recurrenceDays: 3.7, recurrenceStartDate: "2026-12-20" }, today))
+      .toEqual({ type: "custom", days: 3, weekdays: null, start: "2026-12-20", startError: null });
   });
 
   it("drops invalid types and values", () => {
-    expect(parseRecurrence({ recurrenceType: "hourly", recurrenceDays: -2, recurrenceStartDate: "nope" }))
-      .toEqual({ type: null, days: null, weekdays: null, start: null });
+    expect(parseRecurrence({ recurrenceType: "hourly", recurrenceDays: -2, recurrenceStartDate: "nope" }, today))
+      .toEqual({ type: null, days: null, weekdays: null, start: null, startError: null });
+  });
+
+  it("reports a bad start date instead of dropping it", () => {
+    const parse = (recurrenceStartDate: string) => parseRecurrence({ recurrenceType: "daily", recurrenceStartDate }, today);
+    expect(parse("2027-02-31")).toMatchObject({ start: null, startError: "Not a real date" });
+    expect(parse("2027-13-01").startError).toBe("Not a real date");
+    expect(parse("nope").startError).toBe("Not a real date");
+    expect(parse("2026-12-17").startError).toBe("Date can't be in the past");
+    expect(parse("2028-01-01").startError).toBe("Pick a date up to 2027");
   });
 });
 
